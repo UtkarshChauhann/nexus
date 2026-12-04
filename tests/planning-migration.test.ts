@@ -1,0 +1,31 @@
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, expect, it } from "vitest";
+import { temporaryDatabase } from "./database";
+
+const fixture = temporaryDatabase();
+afterAll(() => fixture.close());
+it("applies the additive weekly-planning migration without rewriting existing mission, focus, XP or review records", async () => {
+  const legacy = join(fixture.directory, "pre-3b"); mkdirSync(legacy);
+  for (const name of ["20261026164115_foundation", "20261026171121_daily_missions", "20261026180328_progression_and_targets", "20261028064605_focus_sessions", "20261028101945_distractions_and_parking_lot", "20261028140000_recovery_and_daily_reviews", "20261028180000_focus_shield", "20261029100000_background_focus", "migration_lock.toml"]) cpSync(join(fixture.root, "prisma/migrations", name), join(legacy, name), { recursive: true });
+  const config = join(fixture.directory, "pre-3b.config.ts");
+  writeFileSync(config, `export default ${JSON.stringify({ schema: join(fixture.root, "prisma/schema.prisma"), migrations: { path: legacy }, datasource: { url: fixture.url } })};`);
+  fixture.migrate(config);
+  const { db } = fixture;
+  const mission = await db.mission.create({ select: { id: true, title: true, dateKey: true }, data: { title: "Preserved preparation", dateKey: "2026-11-02", category: "DSA", priority: "MUST_DO", estimatedMinutes: 20 } });
+  const xp = await db.xpTransaction.create({ data: { sourceId: mission.id, amount: 100, category: "DSA", dateKey: mission.dateKey, kind: "AWARD", sequence: 1, reason: "Original award" } });
+  const session = await db.focusSession.create({ data: { missionId: mission.id, missionTitle: mission.title, plannedWorkSeconds: 120, plannedBreakSeconds: 60, configurationSnapshot: [{ kind: "WORK", seconds: 60 }, { kind: "BREAK", seconds: 60 }, { kind: "WORK", seconds: 60 }] } });
+  const slice = await db.focusInterval.create({ data: { sessionId: session.id, intervalIndex: 0, revision: 0, kind: "WORK", dateKey: mission.dateKey, startedAt: new Date("2026-11-02T10:00:00Z"), endedAt: new Date("2026-11-02T10:01:00Z"), activeMilliseconds: 60_000 } });
+  const daily = await db.dailyReview.create({ data: { dateKey: mission.dateKey, wentWell: "Kept working", biggestDistraction: "Phone", improvementTomorrow: "Start early", notes: "Preserve this" } });
+  fixture.migrate();
+  expect(await db.mission.findUniqueOrThrow({ where: { id: mission.id } })).toMatchObject({ ...mission, replacementRequestId: null, replacedByMissionId: null });
+  expect(await db.xpTransaction.findUnique({ where: { id: xp.id } })).toEqual(xp);
+  expect(await db.focusSession.findUnique({ where: { id: session.id } })).toEqual(session);
+  expect(await db.focusInterval.findUnique({ where: { id: slice.id } })).toEqual(slice);
+  expect(await db.dailyReview.findUnique({ where: { id: daily.id } })).toEqual(daily);
+  expect(await db.weeklyReview.count()).toBe(0);
+  await expect(db.weeklyReview.create({ data: { weekStartDateKey: "2026-11-03" } })).rejects.toThrow();
+  await db.weeklyReview.create({ data: { weekStartDateKey: "2026-11-02" } });
+  await expect(db.weeklyReview.create({ data: { weekStartDateKey: "2026-11-02" } })).rejects.toThrow();
+  expect(await db.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
+}, 60_000);

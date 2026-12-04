@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS Focus Shield</title><link rel="stylesheet" href="popup.css"></head><body>
+<header><p class="eyebrow">NEXUS</p><h1>Focus Shield</h1></header>
+<p id="connection" role="status">Checking connection…</p><p id="protection">Protection unconfirmed</p><p id="rule-count">Blocking rules installed: checking…</p><p id="error" role="alert"></p>
+<section><h2>Pair with local NEXUS</h2><p>Extension ID <code id="extension-id"></code></p><p>Enter this ID in the Focus launcher, then copy its one-time secret below.</p>
+<form id="pair"><label>NEXUS origin<input id="origin" type="url" placeholder="http://127.0.0.1:3000" required></label><label>Pairing secret<input id="token" type="password" autocomplete="off" spellcheck="false" required minlength="43" maxlength="43"></label><button type="submit">Pair / reconnect</button></form></section>
+<section><h2>Protection</h2><p id="lease"></p><div class="buttons"><button id="sync" type="button">Sync now</button><button id="toggle" type="button">Disable blocking</button><button id="disconnect" type="button">Disconnect</button><button id="return" type="button">Return to NEXUS</button></div></section>
+<section><h2>Emergency override</h2><p>Allow one configured domain and its subdomains for five minutes. Your focus session stays open.</p><label>Website<select id="domain"></select></label><button id="override" type="button">Allow selected website for 5 minutes</button><ul id="overrides"></ul></section>
+<footer>Only new top-level navigation is blocked. Already-open pages and embedded content are unaffected. If blocked, open this popup from the toolbar for an override. Disabling or removing this extension is always available in your browser’s extension settings.</footer>
+<script src="popup.js" type="module"></script></body></html>

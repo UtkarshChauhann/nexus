@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "target": "ES2022", "types": ["chrome"], "incremental": false, "plugins": [] },
+  "include": ["background/**/*.ts", "popup/**/*.ts", "shared/**/*.ts", "../src/features/shield/shield-policy.ts"],
+  "exclude": ["dist", "../node_modules"]
+}

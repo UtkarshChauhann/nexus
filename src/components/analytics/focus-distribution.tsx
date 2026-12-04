@@ -1,0 +1,20 @@
+import { Card } from "@/components/ui/card";
+import { ANALYTICS_CATEGORY_LABELS, formatDuration } from "@/features/analytics/analytics-policy";
+import type { AnalyticsDay, WeekSummary } from "@/features/analytics/analytics-types";
+import { formatStudyDate } from "@/lib/dates";
+
+export function FocusByDay({ days, summary }: { days: AnalyticsDay[]; summary: WeekSummary }) {
+  const max = Math.max(1, ...days.map(day => day.focusMilliseconds));
+  return <Card className="min-w-0 p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-medium">Focus across the week</h2><span className="font-mono text-[10px] text-primary">{formatDuration(summary.focusMilliseconds)} TOTAL</span></div>
+    <p className="mt-3 text-[11px] leading-6 text-muted">{summary.completedSessions} completed {summary.completedSessions === 1 ? "session" : "sessions"}, attributed to their end date. Work and distraction events below follow their study dates.</p>
+    <table className="mt-5 w-full table-fixed text-left text-xs"><caption className="sr-only">Recorded work duration and self-reported distractions by day</caption><thead><tr className="border-b border-border text-[10px] text-muted"><th className="w-[24%] pb-3 font-normal" scope="col">Day</th><th className="w-[48%] pb-3 font-normal" scope="col">Focus</th><th className="pb-3 text-right font-normal wrap-anywhere" scope="col">Distractions</th></tr></thead><tbody>{days.map(day => <tr key={day.dateKey} className="border-b border-border/50 last:border-0"><th scope="row" className="py-4 pr-2 font-normal"><span className="block">{formatStudyDate(day.dateKey, { weekday: "short" })}</span><span className="mt-1 block font-mono text-[9px] text-muted">{formatStudyDate(day.dateKey, { day: "numeric", month: "short" })}</span></th><td className="py-4 pr-3"><span className="font-mono text-[11px]">{day.temporal === "FUTURE" ? "Scheduled" : formatDuration(day.focusMilliseconds)}</span><div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded bg-elevated"><div className="h-full rounded bg-primary/65" style={{ width: `${day.focusMilliseconds / max * 100}%` }} /></div></td><td className="py-4 text-right font-mono text-[11px]">{day.temporal === "FUTURE" ? "—" : day.distractions}</td></tr>)}</tbody></table>
+    <p className="mt-4 text-[11px] leading-6 text-muted">Average work/session divides this week’s saved WORK time by sessions with work in this week. Includes partial and ongoing sessions; cross-week sessions contribute only this week’s portion.</p>
+  </Card>;
+}
+export function FocusDistribution({ summary }: { summary: WeekSummary }) {
+  return <Card className="min-w-0 p-5 sm:p-6"><h2 className="text-sm font-medium">Where your study time goes</h2><p className="mt-2 text-[11px] leading-6 text-muted">Recorded work by the linked mission’s current category.</p>
+    {summary.focusMilliseconds ? <ul className="mt-6 space-y-4" aria-label="Focused time by preparation category">{summary.categories.filter(item => item.category !== "UNASSIGNED" || item.milliseconds > 0).map(item => <li key={item.category}><div className="flex justify-between gap-3 text-[11px]"><span className="min-w-0 wrap-anywhere text-muted">{ANALYTICS_CATEGORY_LABELS[item.category]}</span><span className="shrink-0 font-mono">{formatDuration(item.milliseconds)}</span></div><div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded bg-elevated"><div className="h-full rounded bg-success/60" style={{ width: `${item.milliseconds / summary.focusMilliseconds * 100}%` }} /></div></li>)}</ul> : <p className="mt-8 rounded-lg border border-dashed border-border p-5 text-xs leading-6 text-muted">No work time recorded for this week. Categories appear here after acknowledged focus work is saved.</p>}
+    <p className="mt-6 border-t border-border pt-4 text-xs text-foreground">DSA missions completed <span className="ml-2 font-mono text-primary">{summary.dsaMissionsCompleted}</span></p>
+    <p className="mt-2 text-[11px] leading-6 text-muted">Mission counts are separate from focused time. NEXUS does not track individual solved problems.</p>
+  </Card>;
+}

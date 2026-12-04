@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "NEXUS Focus Shield",
+  "description": "Optional website blocking for your locally paired NEXUS focus session. No browsing history collection.",
+  "version": "1.0.1",
+  "minimum_chrome_version": "120",
+  "permissions": ["declarativeNetRequest", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "background/service-worker.js", "type": "module" },
+  "action": { "default_title": "NEXUS Focus Shield", "default_popup": "popup/popup.html" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:* http://localhost:*" }
+}

@@ -1,0 +1,304 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Minimal persistence foundation. No activity or domain records are seeded.
+model AppSettings {
+  id            Int    @id @default(1)
+  studyTimezone String @default("Asia/Kolkata")
+  missionRewards Json?
+  focusTemplate Json?
+  recoveryDefaults Json?
+  focusShield Json?
+  shieldPairing Json?
+  shieldReceipt Json?
+}
+
+enum MissionPriority {
+  MUST_DO
+  OPTIONAL
+}
+
+enum MissionStatus {
+  PENDING
+  COMPLETED
+}
+
+enum MissionCategory {
+  DSA
+  CORE_CS
+  DEVELOPMENT
+  PROJECTS
+  INTERVIEW
+  SPOKEN_ENGLISH
+  BEHAVIORAL_HR
+  JOB_APPLICATIONS
+  COLLEGE
+  OTHER
+}
+
+model Mission {
+  id               String          @id @default(cuid())
+  title            String
+  description      String?
+  category         MissionCategory
+  dateKey          String
+  priority         MissionPriority
+  status           MissionStatus   @default(PENDING)
+  estimatedMinutes Int
+  actualMinutes    Int?
+  completedAt      DateTime?
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
+  rewardSequence   Int             @default(0)
+  activeXpTransactionId String?    @unique
+  activeXpTransaction XpTransaction? @relation("ActiveMissionXp", fields: [activeXpTransactionId], references: [id], onDelete: Restrict)
+  xpTransactions   XpTransaction[] @relation("MissionXp")
+  focusSessions    FocusSession[]
+  droppedAt        DateTime?
+  recoveryPlanId   String?
+  replacedByRecoveryId String?
+  recoveryPlan     RecoveryPlan? @relation("RecoveryMissions", fields: [recoveryPlanId], references: [id], onDelete: Restrict)
+  replacedByRecovery RecoveryPlan? @relation("ReplacedMissions", fields: [replacedByRecoveryId], references: [id], onDelete: Restrict)
+  replacementRequestId String? @unique
+  replacedByMissionId String? @unique
+  replacedByMission Mission? @relation("MissionReplacement", fields: [replacedByMissionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  replacesMission Mission? @relation("MissionReplacement")
+
+  @@index([dateKey, deletedAt, priority])
+  @@index([dateKey, deletedAt, droppedAt, priority])
+  @@index([recoveryPlanId])
+  @@index([replacedByRecoveryId])
+}
+
+model RecoveryPlan {
+  id                    String @id @default(cuid())
+  dateKey               String @unique
+  activatedAt           DateTime
+  configurationSnapshot Json
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  missions              Mission[] @relation("RecoveryMissions")
+  replacedMissions      Mission[] @relation("ReplacedMissions")
+}
+
+model DailyReview {
+  id                   String @id @default(cuid())
+  dateKey              String @unique
+  wentWell             String
+  biggestDistraction   String
+  improvementTomorrow  String
+  notes                String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model WeeklyReview {
+  id               String @id @default(cuid())
+  weekStartDateKey  String @unique
+  worked           String @default("")
+  didNotWork       String @default("")
+  biggestObstacle  String @default("")
+  nextWeekChange   String @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+enum XpEntryKind {
+  AWARD
+  REVERSAL
+}
+
+model XpTransaction {
+  id            String          @id @default(cuid())
+  amount        Int
+  reason        String
+  sourceType    String          @default("MISSION_COMPLETION")
+  sourceId      String
+  sequence      Int
+  kind          XpEntryKind
+  category      MissionCategory
+  dateKey       String
+  occurredAt    DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+  reversalOfId  String?         @unique
+  reversalOf    XpTransaction?  @relation("XpReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversal      XpTransaction?  @relation("XpReversal")
+  mission       Mission         @relation("MissionXp", fields: [sourceId], references: [id], onDelete: Restrict)
+  activeFor     Mission?        @relation("ActiveMissionXp")
+
+  @@unique([sourceType, sourceId, sequence, kind])
+  @@index([dateKey])
+}
+
+enum TargetPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TargetStatus {
+  PREPARING
+  ASSESSMENT
+  INTERVIEW
+  OFFERED
+  CLOSED
+}
+
+enum StageStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+model PlacementTarget {
+  id           String         @id @default(cuid())
+  company      String
+  role         String
+  expectedDate String?
+  priority     TargetPriority @default(MEDIUM)
+  status       TargetStatus   @default(PREPARING)
+  isActive     Boolean        @default(false)
+  notes        String?
+  templateKey  String?        @unique
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+  stages       PlacementStage[]
+
+  @@index([deletedAt, isActive])
+}
+
+model PlacementStage {
+  id                String          @id @default(cuid())
+  placementTargetId String
+  name              String
+  position          Int
+  status            StageStatus     @default(PENDING)
+  completedAt       DateTime?
+  notes             String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  placementTarget   PlacementTarget @relation(fields: [placementTargetId], references: [id], onDelete: Restrict)
+
+  @@unique([placementTargetId, position])
+}
+
+enum FocusStatus {
+  RUNNING
+  PAUSED
+  READY
+  COMPLETED
+  ENDED_EARLY
+  INTERRUPTED
+}
+
+enum FocusKind {
+  WORK
+  BREAK
+}
+
+model FocusSession {
+  id                          String      @id @default(cuid())
+  missionId                   String
+  missionTitle                String
+  missionDescription          String?
+  status                      FocusStatus @default(PAUSED)
+  openSlot                    Int?        @unique @default(1)
+  startedAt                   DateTime    @default(now())
+  endedAt                     DateTime?
+  plannedWorkSeconds          Int
+  plannedBreakSeconds         Int
+  currentIntervalIndex        Int         @default(0)
+  intervalElapsedMilliseconds Int         @default(0)
+  configurationSnapshot       Json
+  ownerId                     String?
+  revision                    Int         @default(0)
+  checkpointAt                DateTime?
+  pauseReason                 String?     @default("NEW")
+  createdAt                   DateTime    @default(now())
+  updatedAt                   DateTime    @updatedAt
+  mission                     Mission     @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  intervals                   FocusInterval[]
+  distractions                Distraction[]
+  parkedThoughts              ParkingLotItem[]
+
+  @@index([missionId, startedAt])
+}
+
+// Acknowledged active slices, split at Kolkata midnight; never estimated duration.
+model FocusInterval {
+  id                 String       @id @default(cuid())
+  sessionId          String
+  intervalIndex      Int
+  revision           Int
+  kind               FocusKind
+  dateKey            String
+  startedAt          DateTime
+  endedAt            DateTime
+  activeMilliseconds Int
+  session            FocusSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, revision, dateKey])
+  @@index([dateKey, kind])
+  @@index([sessionId, intervalIndex])
+}
+
+enum DistractionType {
+  PHONE
+  YOUTUBE
+  CHATGPT_RESEARCH
+  RANDOM_THOUGHT
+  TIRED
+  SOCIAL_MEDIA
+  OTHER
+}
+
+model Distraction {
+  id             String          @id @default(cuid())
+  focusSessionId String
+  requestId      String          @unique
+  type           DistractionType
+  occurredAt     DateTime
+  dateKey        String
+  note           String?
+  createdAt      DateTime        @default(now())
+  focusSession   FocusSession    @relation(fields: [focusSessionId], references: [id], onDelete: Restrict)
+
+  @@index([focusSessionId, type])
+  @@index([dateKey, type])
+  @@index([type])
+}
+
+enum ParkingCategory {
+  LEARNING_IDEA
+  RESEARCH
+  JOB_OPPORTUNITY
+  PERSONAL
+  OTHER
+}
+
+model ParkingLotItem {
+  id                   String          @id @default(cuid())
+  requestId            String          @unique
+  title                String
+  category             ParkingCategory @default(OTHER)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  reviewedAt           DateTime?
+  archivedAt           DateTime?
+  deletedAt            DateTime?
+  sourceFocusSessionId String?
+  sourceFocusSession   FocusSession?   @relation(fields: [sourceFocusSessionId], references: [id], onDelete: Restrict)
+
+  @@index([deletedAt, archivedAt, reviewedAt, createdAt])
+  @@index([sourceFocusSessionId])
+}

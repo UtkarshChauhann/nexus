@@ -1,0 +1,59 @@
+{
+  "name": "nexus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "next dev --webpack --hostname 127.0.0.1",
+    "build": "npm run db:generate && next build --webpack",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "next typegen && tsc --noEmit && npm run extension:typecheck",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:prepare": "node --conditions=react-server --import tsx scripts/prepare-database.ts",
+    "predb:migrate": "npm run db:prepare",
+    "db:migrate": "prisma migrate dev",
+    "predb:deploy": "npm run db:prepare",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "xp:rewards": "node --conditions=react-server --import tsx scripts/set-xp-rewards.ts",
+    "db:check": "node --conditions=react-server --import tsx scripts/check-database.ts",
+    "extension:typecheck": "tsc --noEmit -p extension/tsconfig.json",
+    "extension:build": "npm run extension:typecheck && node scripts/build-extension.mjs",
+    "db:backup": "tsx scripts/backup-database.ts",
+    "db:verify": "tsx scripts/verify-backup.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "18.0.9",
+    "lucide-react": "1.61.0",
+    "next": "16.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "tldts": "7.4.19",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/chrome": "0.3.7",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.3",
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  }
+}
